@@ -647,6 +647,30 @@ function solveCube(cube: Cubie): number[] {
   return best ?? [];
 }
 
+/**
+ * Merge consecutive turns of the same face. Quarter-turn amounts add mod 4:
+ * power 0 = 1 quarter, 1 = 2 quarters, 2 = 3 quarters. A sum of 0 cancels.
+ * Phase 1 and phase 2 are searched independently, so the join of the two
+ * halves can hold same-face neighbours (e.g. "B' B2"); this pass folds
+ * them into one turn. A stack handles chains in a single left-to-right pass.
+ */
+function mergeSameFace(moves: number[]): number[] {
+  const out: number[] = [];
+  for (const m of moves) {
+    const f = moveFace(m);
+    const q = (m % 3) + 1;
+    const top = out.length > 0 ? out[out.length - 1] : -1;
+    if (top >= 0 && moveFace(top) === f) {
+      const sum = (((top % 3) + 1 + q) % 4);
+      out.pop();
+      if (sum !== 0) out.push(f * 3 + (sum - 1));
+    } else {
+      out.push(m);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Entry point: read every cube under the input dir, solve, write solutions.
 // ---------------------------------------------------------------------------
@@ -658,7 +682,7 @@ function main(): void {
   for (const id of readdirSync(inputDir).sort()) {
     const text = readFileSync(join(inputDir, id, 'cube.txt'), 'utf8').trim();
     const cube = cubeFromFacelets(text);
-    const moves = cube === null ? [] : solveCube(cube);
+    const moves = cube === null ? [] : mergeSameFace(solveCube(cube));
     mkdirSync(join(outputDir, id), { recursive: true });
     writeFileSync(join(outputDir, id, 'solution.txt'), moves.map(moveName).join(' ') + '\n');
   }
